@@ -4,7 +4,7 @@ Last updated: 2026-12-11. Update this file at the end of every work session.
 
 ## Current phase
 
-**Phase 0 (audit) is complete. Waiting for the owner to approve the roadmap before Phase 1 starts.**
+**Phase 0 complete; roadmap approved 2026-12-11. Gate 0 done (baseline commit). Phase 1 next, waiting on a baseline server test run.**
 No application code has been changed. The only files added are `CLAUDE.md` and this file.
 
 How this audit was done: the code was read file by file. The server's Jest tests and `git status` could not be
@@ -149,15 +149,24 @@ error monitoring, backups, performance review, remove Firebase entirely.
 **Phase 7 — commercial readiness**: onboarding flow, subscription plans and limits, platform billing,
 suspension, support tooling. Not to be described as working until it is.
 
-## Decisions needed from the owner
+## Decisions (owner)
 
-1. Approve Gate 0 and permission to create a branch and commit (Claude will not commit without it).
-2. Rewrite Git history to purge `Guide.txt`, or only rotate the password?
-3. Email provider for invitations and notifications (for example Resend, Postmark, Brevo or SMTP).
-4. Where the NestJS backend will be hosted.
-5. Online payment gateway for parents later (for example Paystack or Flutterwave).
-6. Is any data in the old Firebase project still needed?
+| # | Decision | Answer (2026-12-11) |
+| --- | --- | --- |
+| 1 | Approve roadmap; allow a branch and commits | Approved. Branch `baseline-dec-2026`, baseline commit `6915748`. |
+| 2 | Guide.txt in Git history | Repository confirmed private. Purging history still needs an explicit yes (it rewrites `main`). |
+| 3 | Email provider | Open. Free tiers exist (Resend, Brevo); choose in Phase 2. |
+| 4 | Backend hosting | Decide in Phase 6. |
+| 5 | Parent payment gateway | Decide when reached. |
+| 6 | Old Firebase data | None stored; Firebase can be retired without migration. |
+
+## Test environment note
+
+Server Jest tests cannot run from the assistant's shell (Windows-only native binaries in `server/node_modules`,
+no npm access). Run them on Windows with `cd server; npm test` and record the result here.
 
 ## Change log
+
+- 2026-12-11: Roadmap approved. Branch baseline-dec-2026 created; commit 6915748 holds all work to date. Guide.txt untracked and ignored (still on disk).
 
 - 2026-12-11: Phase 0 audit completed. Added `CLAUDE.md` and `PROJECT_STATUS.md`. No code changed.
