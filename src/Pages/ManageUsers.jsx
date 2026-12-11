@@ -17,7 +17,6 @@ const GradingBook = () => {
 
   // 1. Fetch Students
   useEffect(() => {
-    setLoading(true);
     const q = query(
       collection(db, "users"),
       where("role", "==", "student"),

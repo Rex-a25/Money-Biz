@@ -56,6 +56,10 @@ const SchoolConfig = () => {
     saveConfig({ ...config, subjects: config.subjects.filter(s => s !== subj) });
   };
 
+  if (loading) {
+    return <div className="p-8 text-center text-sm text-slate-500">Loading configuration...</div>;
+  }
+
   return (
     <div className="animate-fade-in-up pb-20">
       <div className="bg-purple-900 text-white p-6 rounded-2xl shadow-lg mb-8">

@@ -6,7 +6,6 @@ import { Plus, Search, ArrowUpCircle, ArrowDownCircle, X, AlertCircle, CheckCirc
 const Transactions = () => {
   const [transactions, setTransactions] = useState([]);
   const [customers, setCustomers] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
   // Modals
@@ -38,7 +37,6 @@ const Transactions = () => {
   useEffect(() => {
     const unsubTxns = onSnapshot(query(collection(db, "transactions"), orderBy("date", "desc")), (snap) => {
       setTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      setLoading(false);
     });
     const unsubCust = onSnapshot(query(collection(db, "customers"), orderBy("name", "asc")), (snap) => {
       setCustomers(snap.docs.map(d => ({ id: d.id, ...d.data() })));

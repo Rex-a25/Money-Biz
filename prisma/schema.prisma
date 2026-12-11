@@ -1,0 +1,1318 @@
+// ============================================================================
+// BizPilot SaaS — Multi-Tenant PostgreSQL Schema (Prisma ORM)
+// Production Schema Specification (Phase 2B Final Closure)
+// ============================================================================
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum SchoolRole {
+  SCHOOL_ADMIN
+  TEACHER
+  PARENT
+  STUDENT
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum SchoolStatus {
+  ACTIVE
+  TRIAL
+  SUSPENDED
+  INACTIVE
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  UNSPECIFIED
+}
+
+enum StudentStatus {
+  ACTIVE
+  PROMOTED
+  GRADUATED
+  TRANSFERRED
+  SUSPENDED
+  EXPELLED
+  WITHDRAWN
+}
+
+enum RelationshipType {
+  FATHER
+  MOTHER
+  GUARDIAN
+  STEP_PARENT
+  OTHER
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  PROMOTED
+  REPEATING
+  TRANSFERRED
+  WITHDRAWN
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  VOID
+  CANCELLED
+}
+
+enum PaymentStatus {
+  VALID
+  VOIDED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CARD
+  POS
+  CHEQUE
+  ONLINE_GATEWAY
+  OTHER
+}
+
+enum InventoryTransactionType {
+  PURCHASE_RECEIPT
+  RETURN_RESTOCK
+  CORRECTION_INCREASE
+  SALE
+  DAMAGED_DISPOSAL
+  CORRECTION_DECREASE
+}
+
+enum InventorySaleStatus {
+  COMPLETED
+  VOIDED
+  REFUNDED
+}
+
+enum AnnouncementScope {
+  ALL
+  TEACHERS
+  PARENTS
+  STUDENTS
+  SPECIFIC_CLASS
+}
+
+enum NotificationType {
+  ANNOUNCEMENT
+  RESULT_PUBLISHED
+  PAYMENT_RECORDED
+  INVOICE_ISSUED
+  MESSAGE_RECEIVED
+  GENERAL_ALERT
+}
+
+enum ReportCardStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ThemePreference {
+  LIGHT
+  DARK
+}
+
+enum AcademicSessionStatus {
+  UPCOMING
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum TermStatus {
+  UPCOMING
+  ACTIVE
+  COMPLETED
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+// ============================================================================
+// 1. IDENTITY & MULTI-TENANCY CORE
+// ============================================================================
+
+model User {
+  id              String           @id @default(uuid()) @db.Uuid
+  email           String           @unique @db.VarChar(255)
+  passwordHash    String           @db.VarChar(255)
+  fullName        String           @db.VarChar(255)
+  phone           String?          @db.VarChar(50)
+  avatarUrl       String?          @db.Text
+  isActive        Boolean          @default(true)
+  isPlatformAdmin Boolean          @default(false)
+  isEmailVerified Boolean          @default(false)
+  themePreference ThemePreference?
+  createdAt       DateTime         @default(now()) @db.Timestamptz
+  updatedAt       DateTime         @updatedAt @db.Timestamptz
+
+  // Relations
+  memberships             SchoolMembership[]
+  student                 Student? // 1:1 Optional: If student profile has direct login credentials
+  auditLogs               AuditLog[]
+  sessions                Session[]
+  emailVerificationTokens EmailVerificationToken[]
+  invitationsSent         SchoolInvitation[]       @relation("InvitationSender")
+  invitationsClaimed      SchoolInvitation[]       @relation("InvitationClaimer")
+  verifiedParentLinks     ParentStudentLink[]      @relation("VerifiedParentLinks")
+
+  @@index([email])
+  @@map("users")
+}
+
+model School {
+  id           String       @id @default(uuid()) @db.Uuid
+  name         String       @db.VarChar(255)
+  slug         String       @unique @db.VarChar(100)
+  contactEmail String       @db.VarChar(255)
+  phone        String       @db.VarChar(50)
+  address      String?      @db.Text
+  logoUrl      String?      @db.Text
+  currency     String       @default("NGN") @db.VarChar(10)
+  timezone     String       @default("Africa/Lagos") @db.VarChar(50)
+  status       SchoolStatus @default(ACTIVE)
+  createdAt    DateTime     @default(now()) @db.Timestamptz
+  updatedAt    DateTime     @updatedAt @db.Timestamptz
+
+  // Tenant Ownership Relations
+  memberships            SchoolMembership[]
+  parentProfiles         ParentProfile[]
+  parentStudentLinks     ParentStudentLink[]
+  students               Student[]
+  academicSessions       AcademicSession[]
+  terms                  Term[]
+  classes                Class[]
+  classSections          ClassSection[]
+  classMasterAssignments ClassMasterAssignment[]
+  subjects               Subject[]
+  classSubjects          ClassSubject[]
+  teacherAssignments     TeacherAssignment[]
+  enrollments            Enrollment[]
+  attendanceRecords      AttendanceRecord[]
+  assessmentSchemes      AssessmentScheme[]
+  assessmentComponents   AssessmentComponent[]
+  gradeScales            GradeScale[]
+  gradeBands             GradeBand[]
+  assessmentGrades       AssessmentGrade[]
+  subjectResults         SubjectResult[]
+  reportCards            ReportCard[]
+  feeCategories          FeeCategory[]
+  feeStructures          FeeStructure[]
+  feeStructureItems      FeeStructureItem[]
+  invoices               Invoice[]
+  invoiceItems           InvoiceItem[]
+  payments               Payment[]
+  expenseCategories      ExpenseCategory[]
+  expenses               Expense[]
+  inventoryCategories    InventoryCategory[]
+  inventoryItems         InventoryItem[]
+  inventoryTransactions  InventoryTransaction[]
+  inventorySales         InventorySale[]
+  inventorySaleItems     InventorySaleItem[]
+  announcements          Announcement[]
+  directConversations    DirectConversation[]
+  directMessages         DirectMessage[]
+  notifications          Notification[]
+  auditLogs              AuditLog[]
+  invitations            SchoolInvitation[]
+
+  @@unique([id, slug])
+  @@index([slug])
+  @@index([status])
+  @@map("schools")
+}
+
+model SchoolMembership {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  schoolId  String           @db.Uuid
+  role      SchoolRole
+  status    MembershipStatus @default(ACTIVE)
+  joinedAt  DateTime         @default(now()) @db.Timestamptz
+  createdAt DateTime         @default(now()) @db.Timestamptz
+  updatedAt DateTime         @updatedAt @db.Timestamptz
+
+  // Relations
+  user                 User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  school               School                  @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  parentProfile        ParentProfile?
+  classMasterRoles     ClassMasterAssignment[]
+  teacherAssignments   TeacherAssignment[]
+  markedAttendances    AttendanceRecord[]      @relation("MarkedByTeacher")
+  recordedGrades       AssessmentGrade[]       @relation("GradedByTeacher")
+  publishedReportCards ReportCard[]            @relation("ReportCardPublisher")
+  recordedPayments     Payment[]               @relation("PaymentRecorder")
+  voidedPayments       Payment[]               @relation("PaymentVoider")
+  refundedPayments     Payment[]               @relation("PaymentRefunder")
+  recordedExpenses     Expense[]               @relation("ExpenseRecorder")
+  approvedExpenses     Expense[]               @relation("ExpenseApprover")
+  performedInventoryTx InventoryTransaction[]  @relation("InventoryPerformer")
+  processedSales       InventorySale[]         @relation("SaleCashier")
+  publishedNotices     Announcement[]          @relation("NoticePublisher")
+  parentConversations  DirectConversation[]    @relation("ParentConversation")
+  teacherConversations DirectConversation[]    @relation("TeacherConversation")
+  sentMessages         DirectMessage[]         @relation("MessageSender")
+  notifications        Notification[]          @relation("NotificationRecipient")
+  auditLogs            AuditLog[]
+  invitation           SchoolInvitation?
+  emailVerificationTokens EmailVerificationToken[]
+
+  @@unique([userId, schoolId])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId, role])
+  @@index([userId])
+  @@map("school_memberships")
+}
+
+model ParentProfile {
+  id             String   @id @default(uuid()) @db.Uuid
+  schoolId       String   @db.Uuid
+  membershipId   String   @db.Uuid
+  occupation     String?  @db.VarChar(150)
+  address        String?  @db.Text
+  emergencyPhone String?  @db.VarChar(50)
+  createdAt      DateTime @default(now()) @db.Timestamptz
+  updatedAt      DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school       School              @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  membership   SchoolMembership    @relation(fields: [membershipId, schoolId], references: [id, schoolId], onDelete: Cascade)
+  studentLinks ParentStudentLink[]
+
+  @@unique([membershipId, schoolId])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@map("parent_profiles")
+}
+
+model ParentStudentLink {
+  id                 String           @id @default(uuid()) @db.Uuid
+  schoolId           String           @db.Uuid
+  parentProfileId    String           @db.Uuid
+  studentId          String           @db.Uuid
+  relationshipType   RelationshipType @default(GUARDIAN)
+  isPrimary          Boolean          @default(false)
+  billingResponsible Boolean            @default(false)
+  emergencyPickup    Boolean            @default(false)
+  verificationStatus VerificationStatus @default(PENDING)
+  verifiedAt         DateTime?          @db.Timestamptz
+  verifiedByUserId   String?            @db.Uuid
+  rejectionReason    String?            @db.Text
+  createdAt          DateTime           @default(now()) @db.Timestamptz
+  updatedAt          DateTime           @updatedAt @db.Timestamptz
+
+  // Relations
+  school         School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  parentProfile  ParentProfile @relation(fields: [parentProfileId, schoolId], references: [id, schoolId], onDelete: Cascade)
+  student        Student       @relation(fields: [studentId, schoolId], references: [id, schoolId], onDelete: Cascade)
+  verifiedByUser User?         @relation("VerifiedParentLinks", fields: [verifiedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([parentProfileId, studentId])
+  @@index([studentId])
+  @@index([parentProfileId])
+  @@index([schoolId])
+  @@index([schoolId, verificationStatus])
+  @@map("parent_student_links")
+}
+
+// ============================================================================
+// 2. STUDENT ROSTER
+// ============================================================================
+
+model Student {
+  id              String        @id @default(uuid()) @db.Uuid
+  schoolId        String        @db.Uuid
+  userId          String?       @unique @db.Uuid // 1:1 Optional: If direct login is provisioned
+  admissionNumber String        @db.VarChar(100)
+  firstName       String        @db.VarChar(100)
+  lastName        String        @db.VarChar(100)
+  middleName      String?       @db.VarChar(100)
+  dateOfBirth     DateTime?     @db.Date
+  gender          Gender        @default(UNSPECIFIED)
+  photoUrl        String?       @db.Text
+  status          StudentStatus @default(ACTIVE)
+  enrollmentDate  DateTime      @default(now()) @db.Date
+  address         String?       @db.Text
+  deletedAt       DateTime?     @db.Timestamptz
+  createdAt       DateTime      @default(now()) @db.Timestamptz
+  updatedAt       DateTime      @updatedAt @db.Timestamptz
+
+  // Relations
+  school         School               @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user           User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  parentLinks    ParentStudentLink[]
+  enrollments    Enrollment[]
+  invoices          Invoice[]
+  inventorySales    InventorySale[]
+  conversations     DirectConversation[]
+  parentInvitations SchoolInvitation[]
+
+  @@unique([schoolId, admissionNumber])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId, status])
+  @@index([schoolId, lastName, firstName])
+  @@map("students")
+}
+
+// ============================================================================
+// 3. ACADEMIC STRUCTURE
+// ============================================================================
+
+model AcademicSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  schoolId  String   @db.Uuid
+  name      String   @db.VarChar(100) // e.g. "2026/2027"
+  startDate DateTime              @db.Date
+  endDate   DateTime              @db.Date
+  status    AcademicSessionStatus @default(ACTIVE)
+  isCurrent Boolean               @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school             School                  @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  terms              Term[]
+  classMasters       ClassMasterAssignment[]
+  classSubjects      ClassSubject[]
+  teacherAssignments TeacherAssignment[]
+  enrollments        Enrollment[]
+
+  @@unique([schoolId, name])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId, isCurrent])
+  @@map("academic_sessions")
+}
+
+model Term {
+  id         String   @id @default(uuid()) @db.Uuid
+  schoolId   String   @db.Uuid
+  sessionId  String   @db.Uuid
+  name       String   @db.VarChar(100) // e.g. "First Term"
+  termNumber Int      @db.SmallInt // 1, 2, 3
+  startDate  DateTime   @db.Date
+  endDate    DateTime   @db.Date
+  status     TermStatus @default(ACTIVE)
+  isCurrent  Boolean    @default(false)
+  createdAt  DateTime @default(now()) @db.Timestamptz
+  updatedAt  DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school        School          @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  session       AcademicSession @relation(fields: [sessionId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  enrollments   Enrollment[]
+  feeStructures FeeStructure[]
+  invoices      Invoice[]
+
+  @@unique([sessionId, name])
+  @@unique([sessionId, termNumber])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId, isCurrent])
+  @@map("terms")
+}
+
+model Class {
+  id           String                  @id @default(uuid()) @db.Uuid
+  schoolId     String                  @db.Uuid
+  name         String                  @db.VarChar(100) // e.g. "JSS 1", "Grade 10"
+  code         String?                 @db.VarChar(50)
+  description  String?                 @db.Text
+  displayOrder Int                     @default(0)
+  arm          String                  @default("") @db.VarChar(50) // Empty string if no arm
+  isActive     Boolean                 @default(true)
+  createdAt    DateTime                @default(now()) @db.Timestamptz
+  updatedAt    DateTime                @updatedAt @db.Timestamptz
+
+  // Relations
+  school                 School                  @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  sections               ClassSection[]
+  classMasterAssignments ClassMasterAssignment[]
+  classSubjects          ClassSubject[]
+  teacherAssignments     TeacherAssignment[]
+  enrollments            Enrollment[]
+  feeStructures          FeeStructure[]
+  announcements          Announcement[]          @relation("ClassAnnouncements")
+
+  @@unique([schoolId, name, arm])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId])
+  @@map("classes")
+}
+
+model ClassSection {
+  id        String   @id @default(uuid()) @db.Uuid
+  schoolId  String   @db.Uuid
+  classId   String   @db.Uuid
+  name      String   @db.VarChar(50) // e.g. "A", "Gold", "Blue"
+  capacity  Int?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school      School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  class       Class        @relation(fields: [classId, schoolId], references: [id, schoolId], onDelete: Cascade)
+  enrollments Enrollment[]
+
+  @@unique([classId, name])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId])
+  @@map("class_sections")
+}
+
+model ClassMasterAssignment {
+  id                  String   @id @default(uuid()) @db.Uuid
+  schoolId            String   @db.Uuid
+  classId             String   @db.Uuid
+  teacherMembershipId String   @db.Uuid
+  sessionId           String   @db.Uuid
+  createdAt           DateTime @default(now()) @db.Timestamptz
+  updatedAt           DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school  School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  class   Class            @relation(fields: [classId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  teacher SchoolMembership @relation(fields: [teacherMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  session AcademicSession  @relation(fields: [sessionId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@unique([classId, sessionId])
+  @@index([teacherMembershipId])
+  @@index([schoolId])
+  @@map("class_master_assignments")
+}
+
+model Subject {
+  id          String   @id @default(uuid()) @db.Uuid
+  schoolId    String   @db.Uuid
+  name        String   @db.VarChar(150) // e.g. "Mathematics"
+  code        String?  @db.VarChar(50) // e.g. "MTH101"
+  description String?  @db.Text
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school             School              @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  classSubjects      ClassSubject[]
+  teacherAssignments TeacherAssignment[]
+  assessmentGrades   AssessmentGrade[]
+  subjectResults     SubjectResult[]
+
+  @@unique([schoolId, name])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId])
+  @@map("subjects")
+}
+
+model ClassSubject {
+  id        String   @id @default(uuid()) @db.Uuid
+  schoolId  String   @db.Uuid
+  classId   String   @db.Uuid
+  subjectId String   @db.Uuid
+  sessionId String   @db.Uuid
+  schemeId  String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school  School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  class   Class            @relation(fields: [classId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  subject Subject          @relation(fields: [subjectId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  session AcademicSession  @relation(fields: [sessionId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  scheme  AssessmentScheme @relation(fields: [schemeId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@unique([classId, subjectId, sessionId])
+  @@unique([id, schoolId])
+  @@index([schoolId])
+  @@map("class_subjects")
+}
+
+model TeacherAssignment {
+  id                  String   @id @default(uuid()) @db.Uuid
+  schoolId            String   @db.Uuid
+  teacherMembershipId String   @db.Uuid
+  classId             String   @db.Uuid
+  subjectId           String   @db.Uuid
+  sessionId           String   @db.Uuid
+  createdAt           DateTime @default(now()) @db.Timestamptz
+  updatedAt           DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school  School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  teacher SchoolMembership @relation(fields: [teacherMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  class   Class            @relation(fields: [classId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  subject Subject          @relation(fields: [subjectId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  session AcademicSession  @relation(fields: [sessionId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@unique([classId, subjectId, sessionId]) // Single primary teacher per class subject per session
+  @@index([schoolId, classId, subjectId])
+  @@index([teacherMembershipId])
+  @@map("teacher_assignments")
+}
+
+// ============================================================================
+// 4. ENROLLMENT & HISTORICAL ACADEMICS
+// ============================================================================
+
+model Enrollment {
+  id             String           @id @default(uuid()) @db.Uuid
+  schoolId       String           @db.Uuid
+  studentId      String           @db.Uuid
+  classId        String           @db.Uuid
+  sectionId      String?          @db.Uuid
+  sessionId      String           @db.Uuid
+  termId         String           @db.Uuid
+  status         EnrollmentStatus @default(ACTIVE)
+  admissionDate  DateTime?        @db.Date
+  previousSchool String?          @db.VarChar(150)
+  notes          String?          @db.Text
+  createdAt      DateTime         @default(now()) @db.Timestamptz
+  updatedAt      DateTime         @updatedAt @db.Timestamptz
+
+  // Relations
+  school            School             @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student           Student            @relation(fields: [studentId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  class             Class              @relation(fields: [classId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  section           ClassSection?      @relation(fields: [sectionId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  session           AcademicSession    @relation(fields: [sessionId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  term              Term               @relation(fields: [termId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  attendanceRecords AttendanceRecord[]
+  assessmentGrades  AssessmentGrade[]
+  subjectResults    SubjectResult[]
+  reportCard        ReportCard?
+
+  @@unique([studentId, sessionId, termId])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId, classId, termId])
+  @@index([schoolId, sectionId])
+  @@index([studentId])
+  @@map("enrollments")
+}
+
+model AttendanceRecord {
+  id                   String           @id @default(uuid()) @db.Uuid
+  schoolId             String           @db.Uuid
+  enrollmentId         String           @db.Uuid
+  date                 DateTime         @db.Date
+  status               AttendanceStatus @default(PRESENT)
+  remarks              String?          @db.VarChar(255)
+  markedByMembershipId String           @db.Uuid
+  createdAt            DateTime         @default(now()) @db.Timestamptz
+  updatedAt            DateTime         @updatedAt @db.Timestamptz
+
+  // Relations
+  school     School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  enrollment Enrollment       @relation(fields: [enrollmentId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  markedBy   SchoolMembership @relation("MarkedByTeacher", fields: [markedByMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@unique([enrollmentId, date])
+  @@index([schoolId, date])
+  @@index([enrollmentId])
+  @@map("attendance_records")
+}
+
+// ============================================================================
+// 5. ASSESSMENT & GRADING ENGINE
+// ============================================================================
+
+model AssessmentScheme {
+  id          String   @id @default(uuid()) @db.Uuid
+  schoolId    String   @db.Uuid
+  name        String   @db.VarChar(100) // e.g. "Standard Secondary (40/60)"
+  description String?  @db.Text
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school        School                @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  components    AssessmentComponent[]
+  classSubjects ClassSubject[]
+
+  @@unique([schoolId, name])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId, isDefault])
+  @@map("assessment_schemes")
+}
+
+model AssessmentComponent {
+  id               String   @id @default(uuid()) @db.Uuid
+  schoolId         String   @db.Uuid
+  schemeId         String   @db.Uuid
+  name             String   @db.VarChar(100) // e.g. "CA 1", "Midterm", "Exam"
+  maxScore         Decimal  @db.Decimal(5, 2) // e.g. 20.00
+  weightPercentage Decimal  @db.Decimal(5, 2) // e.g. 20.00
+  displayOrder     Int      @default(0) @db.SmallInt
+  createdAt        DateTime @default(now()) @db.Timestamptz
+  updatedAt        DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school           School            @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  scheme           AssessmentScheme  @relation(fields: [schemeId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  assessmentGrades AssessmentGrade[]
+
+  @@unique([schemeId, name])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schemeId, displayOrder])
+  @@map("assessment_components")
+}
+
+model GradeScale {
+  id          String   @id @default(uuid()) @db.Uuid
+  schoolId    String   @db.Uuid
+  name        String   @db.VarChar(100) // e.g. "WAEC Standard Grade Scale"
+  description String?  @db.Text
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school School      @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  bands  GradeBand[]
+
+  @@unique([schoolId, name])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId, isDefault])
+  @@map("grade_scales")
+}
+
+model GradeBand {
+  id           String   @id @default(uuid()) @db.Uuid
+  schoolId     String   @db.Uuid
+  gradeScaleId String   @db.Uuid
+  gradeLetter  String   @db.VarChar(10) // e.g. "A1", "B2", "C4", "F9"
+  minScore     Decimal  @db.Decimal(5, 2) // e.g. 75.00
+  maxScore     Decimal  @db.Decimal(5, 2) // e.g. 100.00
+  remarks      String?  @db.VarChar(100) // e.g. "Excellent", "Credit", "Fail"
+  createdAt    DateTime @default(now()) @db.Timestamptz
+  updatedAt    DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school School     @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  scale  GradeScale @relation(fields: [gradeScaleId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@unique([gradeScaleId, gradeLetter])
+  @@index([gradeScaleId, minScore])
+  @@map("grade_bands")
+}
+
+model AssessmentGrade {
+  id                   String   @id @default(uuid()) @db.Uuid
+  schoolId             String   @db.Uuid
+  enrollmentId         String   @db.Uuid
+  subjectId            String   @db.Uuid
+  componentId          String   @db.Uuid
+  score                Decimal  @db.Decimal(5, 2)
+  isDraft              Boolean  @default(true)
+  teacherRemarks       String?  @db.VarChar(255)
+  gradedByMembershipId String   @db.Uuid
+  createdAt            DateTime @default(now()) @db.Timestamptz
+  updatedAt            DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school     School              @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  enrollment Enrollment          @relation(fields: [enrollmentId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  subject    Subject             @relation(fields: [subjectId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  component  AssessmentComponent @relation(fields: [componentId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  gradedBy   SchoolMembership    @relation("GradedByTeacher", fields: [gradedByMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@unique([enrollmentId, subjectId, componentId])
+  @@index([schoolId, enrollmentId])
+  @@index([subjectId])
+  @@map("assessment_grades")
+}
+
+model SubjectResult {
+  id             String   @id @default(uuid()) @db.Uuid
+  schoolId       String   @db.Uuid
+  enrollmentId   String   @db.Uuid
+  subjectId      String   @db.Uuid
+  reportCardId   String?  @db.Uuid
+  totalScore     Decimal  @db.Decimal(5, 2) // Snapshotted calculated final score (e.g. 84.50)
+  gradeLetter    String   @db.VarChar(10) // Snapshotted letter grade (e.g. "A1")
+  teacherRemarks String?  @db.VarChar(255)
+  isPublished    Boolean  @default(false)
+  createdAt      DateTime @default(now()) @db.Timestamptz
+  updatedAt      DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school     School      @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  enrollment Enrollment  @relation(fields: [enrollmentId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  subject    Subject     @relation(fields: [subjectId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  reportCard ReportCard? @relation(fields: [reportCardId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@unique([enrollmentId, subjectId])
+  @@index([schoolId, enrollmentId])
+  @@map("subject_results")
+}
+
+model ReportCard {
+  id                      String           @id @default(uuid()) @db.Uuid
+  schoolId                String           @db.Uuid
+  enrollmentId            String           @db.Uuid
+  totalScore              Decimal          @db.Decimal(7, 2)
+  averageScore            Decimal          @db.Decimal(5, 2)
+  attendancePercentage    Decimal          @db.Decimal(5, 2)
+  principalRemarks        String?          @db.Text
+  teacherRemarks          String?          @db.Text
+  status                  ReportCardStatus @default(DRAFT)
+  publishedAt             DateTime?        @db.Timestamptz
+  publishedByMembershipId String?          @db.Uuid
+  createdAt               DateTime         @default(now()) @db.Timestamptz
+  updatedAt               DateTime         @updatedAt @db.Timestamptz
+
+  // Relations
+  school         School            @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  enrollment     Enrollment        @relation(fields: [enrollmentId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  publishedBy    SchoolMembership? @relation("ReportCardPublisher", fields: [publishedByMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  subjectResults SubjectResult[]
+
+  @@unique([enrollmentId, schoolId])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId, status])
+  @@map("report_cards")
+}
+
+// ============================================================================
+// 6. FINANCE & FEES ENGINE
+// ============================================================================
+
+model FeeCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  schoolId    String   @db.Uuid
+  name        String   @db.VarChar(100) // e.g. "Tuition", "Development Levy", "PTA"
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school            School             @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  feeStructureItems FeeStructureItem[]
+  invoiceItems      InvoiceItem[]
+
+  @@unique([schoolId, name])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId])
+  @@map("fee_categories")
+}
+
+model FeeStructure {
+  id          String   @id @default(uuid()) @db.Uuid
+  schoolId    String   @db.Uuid
+  classId     String   @db.Uuid
+  termId      String   @db.Uuid
+  title       String   @db.VarChar(150)
+  totalAmount Decimal  @db.Decimal(14, 2)
+  isMandatory Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school School             @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  class  Class              @relation(fields: [classId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  term   Term               @relation(fields: [termId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  items  FeeStructureItem[]
+
+  @@unique([classId, termId, title])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId, termId])
+  @@map("fee_structures")
+}
+
+model FeeStructureItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  schoolId       String   @db.Uuid
+  feeStructureId String   @db.Uuid
+  categoryId     String   @db.Uuid
+  title          String   @db.VarChar(150)
+  amount         Decimal  @db.Decimal(14, 2)
+  isMandatory    Boolean  @default(true)
+  createdAt      DateTime @default(now()) @db.Timestamptz
+  updatedAt      DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  feeStructure FeeStructure @relation(fields: [feeStructureId, schoolId], references: [id, schoolId], onDelete: Cascade)
+  category     FeeCategory  @relation(fields: [categoryId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@index([feeStructureId])
+  @@map("fee_structure_items")
+}
+
+model Invoice {
+  id            String        @id @default(uuid()) @db.Uuid
+  schoolId      String        @db.Uuid
+  studentId     String        @db.Uuid
+  termId        String        @db.Uuid
+  invoiceNumber String        @db.VarChar(50) // e.g. "INV-2026-0001"
+  issueDate     DateTime      @default(now()) @db.Date
+  dueDate       DateTime      @db.Date
+  totalAmount   Decimal       @db.Decimal(14, 2)
+  amountPaid    Decimal       @default(0.00) @db.Decimal(14, 2)
+  balance       Decimal       @db.Decimal(14, 2)
+  status        InvoiceStatus @default(ISSUED)
+  notes         String?       @db.Text
+  createdAt     DateTime      @default(now()) @db.Timestamptz
+  updatedAt     DateTime      @updatedAt @db.Timestamptz
+
+  // Relations
+  school   School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student  Student       @relation(fields: [studentId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  term     Term          @relation(fields: [termId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  items    InvoiceItem[]
+  payments Payment[]
+
+  @@unique([schoolId, invoiceNumber])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId, status])
+  @@index([studentId, termId])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  schoolId   String   @db.Uuid
+  invoiceId  String   @db.Uuid
+  categoryId String?  @db.Uuid
+  title      String   @db.VarChar(150)
+  amount     Decimal  @db.Decimal(14, 2) // Snapshotted item price
+  createdAt  DateTime @default(now()) @db.Timestamptz
+  updatedAt  DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school   School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  invoice  Invoice      @relation(fields: [invoiceId, schoolId], references: [id, schoolId], onDelete: Cascade)
+  category FeeCategory? @relation(fields: [categoryId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@index([invoiceId])
+  @@map("invoice_items")
+}
+
+model Payment {
+  id                     String        @id @default(uuid()) @db.Uuid
+  schoolId               String        @db.Uuid
+  invoiceId              String        @db.Uuid
+  receiptNumber          String        @db.VarChar(50) // e.g. "REC-2026-0001"
+  amount                 Decimal       @db.Decimal(14, 2)
+  status                 PaymentStatus @default(VALID)
+  paymentMethod          PaymentMethod @default(CASH)
+  transactionReference   String?       @db.VarChar(100)
+  idempotencyKey         String?       @db.VarChar(100)
+  requestHash            String?       @db.VarChar(64)
+  payerName              String?       @db.VarChar(150)
+  payerPhone             String?       @db.VarChar(50)
+  paymentDate            DateTime      @default(now()) @db.Timestamptz
+  recordedByMembershipId String        @db.Uuid
+  voidedByMembershipId   String?       @db.Uuid
+  voidedAt               DateTime?     @db.Timestamptz
+  voidReason             String?       @db.Text
+  refundedAmount         Decimal       @default(0.00) @db.Decimal(14, 2)
+  refundedAt             DateTime?     @db.Timestamptz
+  refundReason           String?       @db.Text
+  refundedByMembershipId String?       @db.Uuid
+  notes                  String?       @db.Text
+  createdAt              DateTime      @default(now()) @db.Timestamptz
+  updatedAt              DateTime      @updatedAt @db.Timestamptz
+
+  // Relations
+  school     School            @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  invoice    Invoice           @relation(fields: [invoiceId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  recordedBy SchoolMembership  @relation("PaymentRecorder", fields: [recordedByMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  voidedBy   SchoolMembership? @relation("PaymentVoider", fields: [voidedByMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  refundedBy SchoolMembership? @relation("PaymentRefunder", fields: [refundedByMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@unique([schoolId, receiptNumber])
+  @@unique([schoolId, idempotencyKey])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([invoiceId])
+  @@index([schoolId, paymentDate])
+  @@map("payments")
+}
+
+model ExpenseCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  schoolId  String   @db.Uuid
+  name      String   @db.VarChar(100) // e.g. "Salaries", "Utilities", "Diesel"
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school   School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  expenses Expense[]
+
+  @@unique([schoolId, name])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId])
+  @@map("expense_categories")
+}
+
+model Expense {
+  id                     String   @id @default(uuid()) @db.Uuid
+  schoolId               String   @db.Uuid
+  categoryId             String   @db.Uuid
+  title                  String   @db.VarChar(200)
+  amount                 Decimal  @db.Decimal(14, 2)
+  expenseDate            DateTime @db.Date
+  description            String?  @db.Text
+  vendor                 String?  @db.VarChar(150)
+  receiptUrl             String?  @db.Text
+  recordedByMembershipId String   @db.Uuid
+  approvedByMembershipId String?  @db.Uuid
+  createdAt              DateTime @default(now()) @db.Timestamptz
+  updatedAt              DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school     School            @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  category   ExpenseCategory   @relation(fields: [categoryId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  recordedBy SchoolMembership  @relation("ExpenseRecorder", fields: [recordedByMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  approvedBy SchoolMembership? @relation("ExpenseApprover", fields: [approvedByMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@index([schoolId, expenseDate])
+  @@index([categoryId])
+  @@map("expenses")
+}
+
+// ============================================================================
+// 7. STORE & INVENTORY MANAGEMENT
+// ============================================================================
+
+model InventoryCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  schoolId  String   @db.Uuid
+  name      String   @db.VarChar(100) // e.g. "Uniforms", "Textbooks"
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school School          @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  items  InventoryItem[]
+
+  @@unique([schoolId, name])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId])
+  @@map("inventory_categories")
+}
+
+model InventoryItem {
+  id           String   @id @default(uuid()) @db.Uuid
+  schoolId     String   @db.Uuid
+  categoryId   String   @db.Uuid
+  name         String   @db.VarChar(150) // e.g. "Primary Boy Blazer (Size 32)"
+  sku          String?  @db.VarChar(50)
+  unitCost     Decimal  @db.Decimal(14, 2)
+  unitPrice    Decimal  @db.Decimal(14, 2)
+  currentStock Int      @default(0)
+  reorderLevel Int      @default(5)
+  createdAt    DateTime @default(now()) @db.Timestamptz
+  updatedAt    DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school       School                 @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  category     InventoryCategory      @relation(fields: [categoryId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  transactions InventoryTransaction[]
+  saleItems    InventorySaleItem[]
+
+  @@unique([schoolId, name])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId, categoryId])
+  @@map("inventory_items")
+}
+
+model InventoryTransaction {
+  id                      String                   @id @default(uuid()) @db.Uuid
+  schoolId                String                   @db.Uuid
+  itemId                  String                   @db.Uuid
+  saleId                  String?                  @db.Uuid // Nullable: linked if generated by a POS sale
+  type                    InventoryTransactionType
+  quantity                Int // Always positive integer (> 0)
+  unitCost                Decimal?                 @db.Decimal(14, 2)
+  reference               String?                  @db.VarChar(100)
+  notes                   String?                  @db.Text
+  performedByMembershipId String                   @db.Uuid
+  createdAt               DateTime                 @default(now()) @db.Timestamptz
+
+  // Relations
+  school      School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  item        InventoryItem    @relation(fields: [itemId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  sale        InventorySale?   @relation(fields: [saleId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  performedBy SchoolMembership @relation("InventoryPerformer", fields: [performedByMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@index([itemId, createdAt])
+  @@index([schoolId])
+  @@map("inventory_transactions")
+}
+
+model InventorySale {
+  id                 String              @id @default(uuid()) @db.Uuid
+  schoolId           String              @db.Uuid
+  saleNumber         String              @db.VarChar(50) // e.g. "POS-2026-0001"
+  studentId          String?             @db.Uuid
+  customerName       String?             @db.VarChar(150)
+  totalAmount        Decimal             @db.Decimal(14, 2)
+  status             InventorySaleStatus @default(COMPLETED)
+  paymentMethod      PaymentMethod       @default(CASH)
+  paymentDate        DateTime            @default(now()) @db.Timestamptz
+  soldByMembershipId String              @db.Uuid
+  notes              String?             @db.Text
+  createdAt          DateTime            @default(now()) @db.Timestamptz
+  updatedAt          DateTime            @updatedAt @db.Timestamptz
+
+  // Relations
+  school       School                 @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student      Student?               @relation(fields: [studentId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  soldBy       SchoolMembership       @relation("SaleCashier", fields: [soldByMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  items        InventorySaleItem[]
+  transactions InventoryTransaction[]
+
+  @@unique([schoolId, saleNumber])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([schoolId, paymentDate])
+  @@map("inventory_sales")
+}
+
+model InventorySaleItem {
+  id         String  @id @default(uuid()) @db.Uuid
+  schoolId   String  @db.Uuid
+  saleId     String  @db.Uuid
+  itemId     String  @db.Uuid
+  quantity   Int
+  unitPrice  Decimal @db.Decimal(14, 2)
+  totalPrice Decimal @db.Decimal(14, 2)
+
+  // Relations
+  school School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  sale   InventorySale @relation(fields: [saleId, schoolId], references: [id, schoolId], onDelete: Cascade)
+  item   InventoryItem @relation(fields: [itemId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@index([saleId])
+  @@map("inventory_sale_items")
+}
+
+// ============================================================================
+// 8. COMMUNICATION & NOTIFICATIONS
+// ============================================================================
+
+model Announcement {
+  id                      String            @id @default(uuid()) @db.Uuid
+  schoolId                String            @db.Uuid
+  title                   String            @db.VarChar(200)
+  content                 String            @db.Text
+  targetScope             AnnouncementScope @default(ALL)
+  targetClassId           String?           @db.Uuid
+  isPinned                Boolean           @default(false)
+  publishedByMembershipId String            @db.Uuid
+  publishedAt             DateTime          @default(now()) @db.Timestamptz
+  createdAt               DateTime          @default(now()) @db.Timestamptz
+  updatedAt               DateTime          @updatedAt @db.Timestamptz
+
+  // Relations
+  school      School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  targetClass Class?           @relation("ClassAnnouncements", fields: [targetClassId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  publishedBy SchoolMembership @relation("NoticePublisher", fields: [publishedByMembershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@index([schoolId, targetScope])
+  @@index([schoolId, publishedAt])
+  @@map("announcements")
+}
+
+model DirectConversation {
+  id                  String   @id @default(uuid()) @db.Uuid
+  schoolId            String   @db.Uuid
+  studentId           String   @db.Uuid // Required student context
+  parentMembershipId  String   @db.Uuid
+  teacherMembershipId String   @db.Uuid
+  subject             String?  @db.VarChar(200)
+  createdAt           DateTime @default(now()) @db.Timestamptz
+  updatedAt           DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  school   School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student  Student          @relation(fields: [studentId, schoolId], references: [id, schoolId], onDelete: Cascade)
+  parent   SchoolMembership @relation("ParentConversation", fields: [parentMembershipId, schoolId], references: [id, schoolId], onDelete: Cascade)
+  teacher  SchoolMembership @relation("TeacherConversation", fields: [teacherMembershipId, schoolId], references: [id, schoolId], onDelete: Cascade)
+  messages DirectMessage[]
+
+  @@unique([schoolId, studentId, parentMembershipId, teacherMembershipId])
+  @@unique([id, schoolId]) // Composite key for strict tenant foreign key scoping
+  @@index([parentMembershipId])
+  @@index([teacherMembershipId])
+  @@map("direct_conversations")
+}
+
+model DirectMessage {
+  id                 String    @id @default(uuid()) @db.Uuid
+  schoolId           String    @db.Uuid
+  conversationId     String    @db.Uuid
+  senderMembershipId String    @db.Uuid
+  body               String    @db.Text
+  readAt             DateTime? @db.Timestamptz
+  createdAt          DateTime  @default(now()) @db.Timestamptz
+
+  // Relations
+  school       School             @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  conversation DirectConversation @relation(fields: [conversationId, schoolId], references: [id, schoolId], onDelete: Cascade)
+  sender       SchoolMembership   @relation("MessageSender", fields: [senderMembershipId, schoolId], references: [id, schoolId], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("direct_messages")
+}
+
+model Notification {
+  id                    String           @id @default(uuid()) @db.Uuid
+  schoolId              String           @db.Uuid
+  recipientMembershipId String           @db.Uuid
+  type                  NotificationType
+  title                 String           @db.VarChar(200)
+  body                  String           @db.Text
+  actionUrl             String?          @db.Text
+  readAt                DateTime?        @db.Timestamptz
+  createdAt             DateTime         @default(now()) @db.Timestamptz
+
+  // Relations
+  school    School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  recipient SchoolMembership @relation("NotificationRecipient", fields: [recipientMembershipId, schoolId], references: [id, schoolId], onDelete: Cascade)
+
+  @@index([recipientMembershipId, readAt])
+  @@index([schoolId, createdAt])
+  @@map("notifications")
+}
+
+// ============================================================================
+// 9. AUDIT LOGGING
+// ============================================================================
+
+model AuditLog {
+  id                String   @id @default(uuid()) @db.Uuid
+  schoolId          String?  @db.Uuid
+  actorUserId       String?  @db.Uuid
+  actorMembershipId String?  @db.Uuid
+  action            String   @db.VarChar(100) // e.g. "GRADE_UPDATED", "PAYMENT_VOIDED"
+  entityType        String   @db.VarChar(100) // e.g. "AssessmentGrade", "Invoice"
+  entityId          String   @db.Uuid
+  metadata          Json?    @db.JsonB
+  ipAddress         String?  @db.VarChar(50)
+  userAgent         String?  @db.Text
+  createdAt         DateTime @default(now()) @db.Timestamptz
+
+  // Relations
+  school          School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  actorUser       User?             @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorMembership SchoolMembership? @relation(fields: [actorMembershipId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+// ============================================================================
+// 10. AUTHENTICATION & SESSION MANAGEMENT
+// ============================================================================
+
+model Session {
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String    @db.Uuid
+  tokenHash           String    @unique @db.VarChar(64)
+  family              String    @db.Uuid
+  replacedByTokenHash String?   @db.VarChar(64)
+  isRevoked           Boolean   @default(false)
+  revokedAt           DateTime? @db.Timestamptz
+  expiresAt           DateTime  @db.Timestamptz
+  userAgent           String?   @db.Text
+  ipAddress           String?   @db.VarChar(50)
+  createdAt           DateTime  @default(now()) @db.Timestamptz
+  updatedAt           DateTime  @updatedAt @db.Timestamptz
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([family])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model EmailVerificationToken {
+  id           String            @id @default(uuid()) @db.Uuid
+  userId       String            @db.Uuid
+  membershipId String?           @db.Uuid
+  tokenHash    String            @unique @db.VarChar(64)
+  expiresAt    DateTime          @db.Timestamptz
+  isUsed       Boolean           @default(false)
+  usedAt       DateTime?         @db.Timestamptz
+  createdAt    DateTime          @default(now()) @db.Timestamptz
+
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  membership SchoolMembership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([membershipId])
+  @@index([expiresAt])
+  @@map("email_verification_tokens")
+}
+
+model SchoolInvitation {
+  id               String            @id @default(uuid()) @db.Uuid
+  schoolId         String            @db.Uuid
+  invitedEmail     String            @db.VarChar(255)
+  role             SchoolRole
+  tokenHash        String            @unique @db.VarChar(64)
+  inviterUserId    String            @db.Uuid
+  claimedByUserId  String?           @db.Uuid
+  membershipId     String?           @db.Uuid
+  targetStudentId  String?           @db.Uuid
+  relationshipType RelationshipType?
+  isClaimed        Boolean           @default(false)
+  claimedAt        DateTime?         @db.Timestamptz
+  expiresAt        DateTime          @db.Timestamptz
+  createdAt        DateTime          @default(now()) @db.Timestamptz
+  updatedAt        DateTime          @updatedAt @db.Timestamptz
+
+  school        School            @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  inviterUser   User              @relation("InvitationSender", fields: [inviterUserId], references: [id], onDelete: Restrict)
+  claimedByUser User?             @relation("InvitationClaimer", fields: [claimedByUserId], references: [id], onDelete: SetNull)
+  membership    SchoolMembership? @relation(fields: [membershipId, schoolId], references: [id, schoolId], onDelete: Cascade)
+  targetStudent Student?          @relation(fields: [targetStudentId, schoolId], references: [id, schoolId], onDelete: Cascade)
+
+  @@unique([membershipId, schoolId])
+  @@index([schoolId, role])
+  @@index([invitedEmail])
+  @@index([expiresAt])
+  @@map("school_invitations")
+}
+

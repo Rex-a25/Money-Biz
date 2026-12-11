@@ -1,180 +1,536 @@
 import React, { useState } from 'react';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { auth, db } from '../firebase';
-import { doc, setDoc, getDocs, query, collection, where, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { useNavigate, Link } from 'react-router-dom';
-import { User, Mail, Lock, Building, Loader, ArrowRight, Key, CheckCircle } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { schoolsApi } from '../api/schools';
+import { membershipsApi } from '../api/memberships';
+import {
+  Building2,
+  KeyRound,
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  ShieldAlert,
+  Sparkles,
+  ShieldCheck,
+  GraduationCap,
+  Award,
+  Users,
+  Mail,
+  Lock,
+  Phone,
+  User,
+  Hash,
+} from 'lucide-react';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../Components/ui/Card';
+import { Button } from '../Components/ui/Button';
 
-const Signup = () => {
-  const [formData, setFormData] = useState({
-    name: '', schoolName: '', email: '', password: '', 
-    licenseCode: '' 
-  });
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [mode, setMode] = useState('student'); // 'owner' or 'student'
+export const Signup = () => {
+  const [activeTab, setActiveTab] = useState('onboard'); // 'onboard' | 'invitation'
   const navigate = useNavigate();
 
-  const VALID_CODE = "BIZ-OWNER-2026"; 
+  // Onboard form state
+  const [schoolData, setSchoolData] = useState({
+    name: '',
+    slug: '',
+    contactEmail: '',
+    phone: '',
+    adminEmail: '',
+    adminPassword: '',
+    adminFullName: '',
+  });
+  const [onboardLoading, setOnboardLoading] = useState(false);
+  const [onboardError, setOnboardError] = useState('');
+  const [onboardSuccess, setOnboardSuccess] = useState(false);
 
-  const handleSignup = async (e) => {
+  // Invitation accept form state
+  const [invitationToken, setInvitationToken] = useState('');
+  const [invitationLoading, setInvitationLoading] = useState(false);
+  const [invitationError, setInvitationError] = useState('');
+  const [invitationSuccess, setInvitationSuccess] = useState(false);
+
+  const handleOnboardSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    setError('');
+    setOnboardLoading(true);
+    setOnboardError('');
+    setOnboardSuccess(false);
 
     try {
-      const cleanEmail = formData.email.trim();
+      await schoolsApi.onboardSchool({
+        name: schoolData.name.trim(),
+        slug: schoolData.slug.trim(),
+        contactEmail: schoolData.contactEmail.trim(),
+        phone: schoolData.phone.trim(),
+        adminEmail: schoolData.adminEmail.trim(),
+        adminPassword: schoolData.adminPassword,
+        adminFullName: schoolData.adminFullName.trim(),
+      });
+      setOnboardSuccess(true);
+    } catch (err) {
+      const backendMsg = err?.data?.message;
+      let formattedMsg = '';
 
-      // --- PATH A: SCHOOL OWNER SIGNUP ---
-      if (mode === 'owner') {
-        if (formData.licenseCode !== VALID_CODE) throw new Error("Invalid License Code.");
-        
-        // 1. Create Auth
-        const userCredential = await createUserWithEmailAndPassword(auth, cleanEmail, formData.password);
-        const user = userCredential.user;
-        await updateProfile(user, { displayName: formData.name });
-
-        // 2. Create Admin Doc
-        await setDoc(doc(db, "users", user.uid), {
-          uid: user.uid,
-          name: formData.name,
-          email: cleanEmail,
-          schoolName: formData.schoolName,
-          role: 'admin',
-          createdAt: serverTimestamp()
-        });
-
-        localStorage.setItem('userRole', 'admin');
-        navigate('/dashboard');
-      } 
-      
-      // --- PATH B: STUDENT/TEACHER ACTIVATION ---
-      else {
-        // 1. Check if Admin has pre-registered this email
-        const q = query(collection(db, "users"), where("email", "==", cleanEmail));
-        const querySnapshot = await getDocs(q);
-
-        if (querySnapshot.empty) {
-          throw new Error("This email has not been registered by the school admin yet.");
-        }
-
-        // 2. Found the invite! Get the doc reference (it currently has a random ID)
-        const inviteDoc = querySnapshot.docs[0];
-        const inviteData = inviteDoc.data();
-
-        // 3. Create real Auth Account
-        const userCredential = await createUserWithEmailAndPassword(auth, cleanEmail, formData.password);
-        const user = userCredential.user;
-        await updateProfile(user, { displayName: inviteData.name });
-
-        // 4. Migrate data to the REAL User ID doc
-        // We create a new doc with the correct UID, copy the role/class info, and delete the old invite doc
-        await setDoc(doc(db, "users", user.uid), {
-          ...inviteData,
-          uid: user.uid,
-          activatedAt: serverTimestamp()
-        });
-        
-        // Optional: Delete the old "invite" doc to keep DB clean
-        // await deleteDoc(inviteDoc.ref); 
-
-        localStorage.setItem('userRole', inviteData.role);
-        navigate('/dashboard');
+      if (Array.isArray(backendMsg)) {
+        formattedMsg = backendMsg.join('\n');
+      } else if (typeof backendMsg === 'string') {
+        formattedMsg = backendMsg;
+      } else {
+        formattedMsg =
+          err?.message ||
+          'Public school onboarding is currently disabled pending email delivery verification. Please contact platform support.';
       }
 
-    } catch (err) {
-      console.error(err);
-      let msg = err.message;
-      if (err.code === 'auth/email-already-in-use') msg = "Account already exists. Please Login.";
-      setError(msg);
+      setOnboardError(formattedMsg);
     } finally {
-      setLoading(false);
+      setOnboardLoading(false);
+    }
+  };
+
+  const handleInvitationSubmit = async (e) => {
+    e.preventDefault();
+    setInvitationLoading(true);
+    setInvitationError('');
+    setInvitationSuccess(false);
+
+    try {
+      await membershipsApi.acceptInvitation(invitationToken.trim());
+      setInvitationSuccess(true);
+    } catch (err) {
+      setInvitationError(
+        err?.data?.message ||
+          err?.message ||
+          'Invalid, expired, or already accepted invitation token.'
+      );
+    } finally {
+      setInvitationLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-      <div className="bg-white w-full max-w-md p-8 rounded-2xl shadow-xl animate-fade-in-up">
-        
-        {/* Toggle Mode */}
-        <div className="flex bg-gray-100 p-1 rounded-xl mb-6">
-          <button 
-            type="button"
-            onClick={() => setMode('student')}
-            className={`flex-1 py-2 text-sm font-bold rounded-lg transition ${mode === 'student' ? 'bg-white text-purple-600 shadow' : 'text-gray-500'}`}
-          >
-            Staff / Student
-          </button>
-          <button 
-            type="button"
-            onClick={() => setMode('owner')}
-            className={`flex-1 py-2 text-sm font-bold rounded-lg transition ${mode === 'owner' ? 'bg-white text-purple-600 shadow' : 'text-gray-500'}`}
-          >
-            School Owner
-          </button>
-        </div>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex transition-colors">
+      {/* Left Institutional Branding Showcase (Reference 3 VIDYA Coaching Institute) */}
+      <div className="hidden lg:flex lg:w-5/12 bg-[#0c1c36] text-white p-12 flex-col justify-between relative overflow-hidden">
+        {/* Subtle decorative glow */}
+        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-96 h-96 rounded-full bg-blue-600/10 blur-3xl pointer-events-none" />
 
-        <div className="text-center mb-6">
-          <h1 className="text-2xl font-bold text-gray-800">
-            {mode === 'owner' ? 'Create School' : 'Activate Account'}
-          </h1>
-          <p className="text-gray-500 text-sm">
-            {mode === 'owner' ? 'Enter license code to start.' : 'Enter the email your admin gave you.'}
-          </p>
-        </div>
-
-        {error && <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm mb-4 border border-red-100">{error}</div>}
-
-        <form onSubmit={handleSignup} className="space-y-4">
-          
-          {/* Fields vary by mode */}
-          {mode === 'owner' && (
-             <div>
-               <label className="block text-sm font-medium text-gray-700 mb-1">Your Name</label>
-               <input type="text" required className="w-full border p-3 rounded-xl outline-none" placeholder="John Doe" value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} />
-             </div>
-          )}
-          
-          {mode === 'owner' && (
-             <div>
-               <label className="block text-sm font-medium text-gray-700 mb-1">School Name</label>
-               <input type="text" required className="w-full border p-3 rounded-xl outline-none" placeholder="Grace High" value={formData.schoolName} onChange={(e) => setFormData({...formData, schoolName: e.target.value})} />
-             </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-              <input type="email" required className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-500" placeholder="name@school.com" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} />
+        {/* Top Branding */}
+        <div className="relative z-10">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black text-lg shadow-sm">
+              BP
             </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Create Password</label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-              <input type="password" required className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-500" placeholder="••••••••" value={formData.password} onChange={(e) => setFormData({...formData, password: e.target.value})} />
-            </div>
-          </div>
-
-          {mode === 'owner' && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">License Code</label>
-              <div className="relative">
-                <Key className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-                <input type="text" required className="w-full pl-10 pr-4 py-3 border border-purple-200 bg-purple-50 rounded-xl outline-none text-purple-700 font-mono" placeholder="XXXX-XXXX" value={formData.licenseCode} onChange={(e) => setFormData({...formData, licenseCode: e.target.value})} />
-              </div>
+              <span className="text-xl font-black tracking-tight text-white">
+                Biz<span className="text-amber-400">Pilot</span>
+              </span>
+              <p className="text-[10px] uppercase tracking-widest text-slate-300 font-bold">
+                School Operating System
+              </p>
             </div>
-          )}
+          </div>
+        </div>
 
-          <button type="submit" disabled={loading} className="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2 mt-4">
-            {loading ? <Loader className="animate-spin" /> : (mode === 'owner' ? 'Create School' : 'Activate Account')}
-          </button>
-        </form>
-        
-        <div className="mt-6 text-center text-xs text-gray-400">
-           Already active? <Link to="/login" className="text-purple-600 font-bold hover:underline">Log In</Link>
+        {/* Center Content */}
+        <div className="relative z-10 space-y-6">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-amber-300 text-xs font-bold tracking-wider uppercase backdrop-blur-xs border border-white/10">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Institutional Onboarding</span>
+          </div>
+
+          <h1 className="text-3xl xl:text-4xl font-black tracking-tight leading-tight text-white">
+            Architected for<br />
+            <span className="text-amber-400">School Excellence.</span>
+          </h1>
+
+          <p className="text-xs xl:text-sm text-slate-300 leading-relaxed">
+            Provision modern educational infrastructure with unified role portals for platform operators, school principals, teachers, parents, and students.
+          </p>
+
+          {/* 4 Feature Points */}
+          <div className="space-y-3.5 pt-2">
+            <div className="flex items-center gap-3 text-xs text-slate-200">
+              <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-amber-400 shrink-0">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <span>Dedicated Multi-Tenant Isolation in PostgreSQL</span>
+            </div>
+
+            <div className="flex items-center gap-3 text-xs text-slate-200">
+              <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-emerald-400 shrink-0">
+                <GraduationCap className="w-4 h-4" />
+              </div>
+              <span>Automated Academic Terms, Classes & Subject Allocations</span>
+            </div>
+
+            <div className="flex items-center gap-3 text-xs text-slate-200">
+              <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-cyan-400 shrink-0">
+                <Award className="w-4 h-4" />
+              </div>
+              <span>Continuous Assessment Scoring & Audited Report Cards</span>
+            </div>
+
+            <div className="flex items-center gap-3 text-xs text-slate-200">
+              <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-rose-400 shrink-0">
+                <Users className="w-4 h-4" />
+              </div>
+              <span>Verified Direct Parent Engagement & Attendance Roll Call</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Trust Badge */}
+        <div className="relative z-10 flex items-center gap-2 pt-4 border-t border-white/10 text-xs text-slate-400">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>Enterprise Grade • Encrypted Invitation Tokens</span>
+        </div>
+      </div>
+
+      {/* Right Form Column */}
+      <div className="w-full lg:w-7/12 flex flex-col justify-center py-10 px-6 sm:px-12 lg:px-16 overflow-y-auto">
+        <div className="max-w-xl w-full mx-auto space-y-6">
+          {/* Mobile Header */}
+          <div className="lg:hidden text-center mb-2">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-amber-400 text-slate-950 font-black text-xl mb-3 shadow-sm">
+              BP
+            </div>
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white">
+              Biz<span className="text-blue-600 dark:text-amber-400">Pilot</span>
+            </h2>
+            <p className="text-xs uppercase tracking-widest text-slate-400 font-bold mt-0.5">
+              Institutional Access & Onboarding
+            </p>
+          </div>
+
+          <Card className="shadow-lg border-slate-200 dark:border-slate-800">
+            {/* Akkhor-Style Segmented Tab Toggle (Reference 2) */}
+            <div className="grid grid-cols-2 p-1.5 m-5 mb-0 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-bold shadow-inner">
+              <button
+                type="button"
+                onClick={() => setActiveTab('onboard')}
+                className={`py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 ${
+                  activeTab === 'onboard'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Building2 className="w-4 h-4 text-blue-600 dark:text-amber-400" />
+                <span>Register Institution</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('invitation')}
+                className={`py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 ${
+                  activeTab === 'invitation'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <KeyRound className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <span>Accept Invitation</span>
+              </button>
+            </div>
+
+            {activeTab === 'onboard' && (
+              <>
+                <CardHeader className="pt-5 pb-2">
+                  <CardTitle className="text-xl">School Institution Onboarding</CardTitle>
+                  <CardDescription className="text-xs">
+                    Register a new educational organization with its primary school administrator credentials.
+                  </CardDescription>
+                </CardHeader>
+
+                <CardContent className="p-6 pt-2 space-y-4">
+                  {/* Security Notice */}
+                  <div className="p-4 rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-gradient-to-r from-amber-50/80 to-amber-100/40 dark:from-amber-950/40 dark:to-slate-900 text-xs text-amber-900 dark:text-amber-200 space-y-1 shadow-2xs">
+                    <div className="flex items-center gap-2 font-bold">
+                      <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>Public Registration Advisory</span>
+                    </div>
+                    <p className="text-[11px] leading-relaxed opacity-90">
+                      Public self-service registration requires verified institutional SMTP domain records. Pre-configured schools can be logged into directly.
+                    </p>
+                  </div>
+
+                  {onboardError && (
+                    <div
+                      role="alert"
+                      className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-200 shadow-2xs"
+                    >
+                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <span className="font-semibold whitespace-pre-line leading-relaxed">{onboardError}</span>
+                    </div>
+                  )}
+
+                  {onboardSuccess ? (
+                    <div className="p-6 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-center space-y-3 shadow-2xs">
+                      <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                        Application Received
+                      </h3>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        Please check your email to verify your administrator account before signing in.
+                      </p>
+                      <Link to="/login" className="inline-block mt-2">
+                        <Button variant="primary">Proceed to Sign In</Button>
+                      </Link>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleOnboardSubmit} className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                            School Institution Name
+                          </label>
+                          <div className="relative">
+                            <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                            <input
+                              type="text"
+                              required
+                              value={schoolData.name}
+                              onChange={(e) =>
+                                setSchoolData({
+                                  ...schoolData,
+                                  name: e.target.value,
+                                  slug: e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+                                })
+                              }
+                              placeholder="Apex Academy Lagos"
+                              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                            School Slug Identifier
+                          </label>
+                          <div className="relative">
+                            <Hash className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                            <input
+                              type="text"
+                              required
+                              value={schoolData.slug}
+                              onChange={(e) => setSchoolData({ ...schoolData, slug: e.target.value })}
+                              placeholder="apex-academy-lagos"
+                              className="w-full pl-9 pr-3 py-2 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                            Official Contact Email
+                          </label>
+                          <div className="relative">
+                            <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                            <input
+                              type="email"
+                              required
+                              maxLength={255}
+                              value={schoolData.contactEmail}
+                              onChange={(e) => setSchoolData({ ...schoolData, contactEmail: e.target.value })}
+                              placeholder="contact@apexacademy.edu"
+                              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                            Official Phone Number
+                          </label>
+                          <div className="relative">
+                            <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                            <input
+                              type="tel"
+                              required
+                              minLength={5}
+                              maxLength={50}
+                              value={schoolData.phone}
+                              onChange={(e) => setSchoolData({ ...schoolData, phone: e.target.value })}
+                              placeholder="+234 801 234 5678"
+                              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3.5">
+                        <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                          Primary Administrator Account
+                        </p>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                            Administrator Full Name
+                          </label>
+                          <div className="relative">
+                            <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                            <input
+                              type="text"
+                              required
+                              value={schoolData.adminFullName}
+                              onChange={(e) =>
+                                setSchoolData({ ...schoolData, adminFullName: e.target.value })
+                              }
+                              placeholder="Dr. Samuel Adebayo"
+                              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                              Admin Email Address
+                            </label>
+                            <div className="relative">
+                              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                              <input
+                                type="email"
+                                required
+                                value={schoolData.adminEmail}
+                                onChange={(e) =>
+                                  setSchoolData({ ...schoolData, adminEmail: e.target.value })
+                                }
+                                placeholder="principal@apexacademy.edu"
+                                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                              Password (min 12 chars)
+                            </label>
+                            <div className="relative">
+                              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                              <input
+                                type="password"
+                                required
+                                minLength={12}
+                                value={schoolData.adminPassword}
+                                onChange={(e) =>
+                                  setSchoolData({ ...schoolData, adminPassword: e.target.value })
+                                }
+                                placeholder="••••••••••••••••"
+                                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-2">
+                        <Button
+                          type="submit"
+                          disabled={onboardLoading}
+                          variant="primary"
+                          className="w-full flex items-center justify-center gap-2 py-3 font-bold text-sm rounded-xl"
+                        >
+                          {onboardLoading ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>Submitting Application...</span>
+                            </>
+                          ) : (
+                            <span>Submit Onboarding Application</span>
+                          )}
+                        </Button>
+                      </div>
+                    </form>
+                  )}
+                </CardContent>
+              </>
+            )}
+
+            {activeTab === 'invitation' && (
+              <>
+                <CardHeader className="pt-5 pb-2">
+                  <CardTitle className="text-xl">Accept School Invitation</CardTitle>
+                  <CardDescription className="text-xs">
+                    Enter the secure verification token dispatched to your email by school administration.
+                  </CardDescription>
+                </CardHeader>
+
+                <CardContent className="p-6 pt-2 space-y-4">
+                  {invitationError && (
+                    <div
+                      role="alert"
+                      className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-200 shadow-2xs"
+                    >
+                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <span className="font-semibold leading-relaxed">{invitationError}</span>
+                    </div>
+                  )}
+
+                  {invitationSuccess ? (
+                    <div className="p-6 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-center space-y-3 shadow-2xs">
+                      <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                        Invitation Accepted!
+                      </h3>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        Your school membership has been activated. You can now access your portal.
+                      </p>
+                      <Button variant="primary" onClick={() => navigate('/dashboard')} className="rounded-xl">
+                        Go to Dashboard
+                      </Button>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleInvitationSubmit} className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                          Invitation Token
+                        </label>
+                        <div className="relative">
+                          <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none" />
+                          <input
+                            type="text"
+                            required
+                            value={invitationToken}
+                            onChange={(e) => setInvitationToken(e.target.value)}
+                            placeholder="inv_00915615adbe80..."
+                            className="w-full pl-10 pr-4 py-2.5 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+                        <p className="mt-1.5 text-[11px] text-slate-400">
+                          Paste the complete token included in your official invitation email.
+                        </p>
+                      </div>
+
+                      <Button
+                        type="submit"
+                        disabled={invitationLoading || !invitationToken.trim()}
+                        variant="primary"
+                        className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm"
+                      >
+                        {invitationLoading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Verifying Token...</span>
+                          </>
+                        ) : (
+                          <span>Accept Invitation & Activate Access</span>
+                        )}
+                      </Button>
+                    </form>
+                  )}
+                </CardContent>
+              </>
+            )}
+
+            <div className="p-6 pt-0 border-t border-slate-100 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+              Already have an active account?{' '}
+              <Link
+                to="/login"
+                className="font-bold text-blue-600 dark:text-amber-400 hover:underline"
+              >
+                Sign In
+              </Link>
+            </div>
+          </Card>
         </div>
       </div>
     </div>
