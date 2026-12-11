@@ -153,9 +153,9 @@ suspension, support tooling. Not to be described as working until it is.
 
 | # | Decision | Answer (2026-12-11) |
 | --- | --- | --- |
-| 1 | Approve roadmap; allow a branch and commits | Approved. Branch `baseline-dec-2026`, baseline commit `6915748`. |
-| 2 | Guide.txt in Git history | Repository confirmed private. Purging history still needs an explicit yes (it rewrites `main`). |
-| 3 | Email provider | Open. Free tiers exist (Resend, Brevo); choose in Phase 2. |
+| 1 | Approve roadmap; allow a branch and commits | Approved. Branch `baseline-dec-2026`, baseline commit `1316d8c` (after history rewrite). |
+| 2 | Guide.txt in Git history | Repository private. Purge approved; history rewritten locally (main f25cfeb). Owner to force-push main; then delete refs/original backup. |
+| 3 | Email provider | Brevo (free plan: 300 emails a day, "Sent with Brevo" badge). Integrate in Phase 2 via its API, key in env vars only. |
 | 4 | Backend hosting | Decide in Phase 6. |
 | 5 | Parent payment gateway | Decide when reached. |
 | 6 | Old Firebase data | None stored; Firebase can be retired without migration. |
@@ -167,6 +167,6 @@ no npm access). Run them on Windows with `cd server; npm test` and record the re
 
 ## Change log
 
-- 2026-12-11: Roadmap approved. Branch baseline-dec-2026 created; commit 6915748 holds all work to date. Guide.txt untracked and ignored (still on disk).
+- 2026-12-11: Roadmap approved. Branch baseline-dec-2026 created; commit 1316d8c (was 6915748 before the history rewrite) holds all work to date. Guide.txt untracked and ignored (still on disk).
 
 - 2026-12-11: Phase 0 audit completed. Added `CLAUDE.md` and `PROJECT_STATUS.md`. No code changed.
