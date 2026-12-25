@@ -17,8 +17,8 @@ describe('Development Seed Script Safety Guards', () => {
       env: {
         ...process.env,
         NEON_BRANCH: 'production',
-        DATABASE_URL: 'postgresql://test@ep-floral-flower-b97st9js.c-7.eu-central-1.aws.neon.tech/neondb',
-        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-floral-flower-b97st9js.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL: 'postgresql://test@ep-ancient-frost-b942ydxr.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-ancient-frost-b942ydxr.c-7.eu-central-1.aws.neon.tech/neondb',
         BIZPILOT_SEED_ADMIN_PASSWORD: 'ValidPassword123!',
       },
       encoding: 'utf8',
@@ -50,8 +50,8 @@ describe('Development Seed Script Safety Guards', () => {
       env: {
         ...process.env,
         NEON_BRANCH: 'bizpilot-development',
-        DATABASE_URL: 'postgresql://test@ep-floral-flower-b97st9js-pooler.c-7.eu-central-1.aws.neon.tech/neondb',
-        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-floral-flower-b97st9js.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL: 'postgresql://test@ep-ancient-frost-b942ydxr-pooler.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-ancient-frost-b942ydxr.c-7.eu-central-1.aws.neon.tech/neondb',
         BIZPILOT_SEED_ADMIN_PASSWORD: '',
       },
       encoding: 'utf8',
@@ -66,8 +66,8 @@ describe('Development Seed Script Safety Guards', () => {
       env: {
         ...process.env,
         NEON_BRANCH: 'bizpilot-development',
-        DATABASE_URL: 'postgresql://test@ep-floral-flower-b97st9js-pooler.c-7.eu-central-1.aws.neon.tech/neondb',
-        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-floral-flower-b97st9js.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL: 'postgresql://test@ep-ancient-frost-b942ydxr-pooler.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-ancient-frost-b942ydxr.c-7.eu-central-1.aws.neon.tech/neondb',
         BIZPILOT_SEED_ADMIN_PASSWORD: 'short',
       },
       encoding: 'utf8',
@@ -82,8 +82,8 @@ describe('Development Seed Script Safety Guards', () => {
       env: {
         ...process.env,
         NEON_BRANCH: 'bizpilot-development',
-        DATABASE_URL: 'postgresql://test@ep-floral-flower-b97st9js-pooler.c-7.eu-central-1.aws.neon.tech/neondb',
-        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-floral-flower-b97st9js.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL: 'postgresql://test@ep-ancient-frost-b942ydxr-pooler.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-ancient-frost-b942ydxr.c-7.eu-central-1.aws.neon.tech/neondb',
         BIZPILOT_SEED_ADMIN_PASSWORD: 'A'.repeat(80),
       },
       encoding: 'utf8',
@@ -100,8 +100,8 @@ describe('Development Admin Password Reset Safety Guards', () => {
       env: {
         ...process.env,
         NEON_BRANCH: 'production',
-        DATABASE_URL: 'postgresql://test@ep-floral-flower-b97st9js.c-7.eu-central-1.aws.neon.tech/neondb',
-        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-floral-flower-b97st9js.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL: 'postgresql://test@ep-ancient-frost-b942ydxr.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-ancient-frost-b942ydxr.c-7.eu-central-1.aws.neon.tech/neondb',
         BIZPILOT_RESET_ADMIN_PASSWORD: 'ValidPassword123!',
       },
       encoding: 'utf8',
@@ -133,8 +133,8 @@ describe('Development Admin Password Reset Safety Guards', () => {
       env: {
         ...process.env,
         NEON_BRANCH: 'bizpilot-development',
-        DATABASE_URL: 'postgresql://test@ep-floral-flower-b97st9js-pooler.c-7.eu-central-1.aws.neon.tech/neondb',
-        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-floral-flower-b97st9js.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL: 'postgresql://test@ep-ancient-frost-b942ydxr-pooler.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-ancient-frost-b942ydxr.c-7.eu-central-1.aws.neon.tech/neondb',
         BIZPILOT_RESET_ADMIN_PASSWORD: '',
         BIZPILOT_SEED_ADMIN_PASSWORD: '',
       },
@@ -150,8 +150,8 @@ describe('Development Admin Password Reset Safety Guards', () => {
       env: {
         ...process.env,
         NEON_BRANCH: 'bizpilot-development',
-        DATABASE_URL: 'postgresql://test@ep-floral-flower-b97st9js-pooler.c-7.eu-central-1.aws.neon.tech/neondb',
-        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-floral-flower-b97st9js.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL: 'postgresql://test@ep-ancient-frost-b942ydxr-pooler.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-ancient-frost-b942ydxr.c-7.eu-central-1.aws.neon.tech/neondb',
         BIZPILOT_RESET_ADMIN_PASSWORD: 'too-short',
       },
       encoding: 'utf8',
@@ -166,8 +166,8 @@ describe('Development Admin Password Reset Safety Guards', () => {
       env: {
         ...process.env,
         NEON_BRANCH: 'bizpilot-development',
-        DATABASE_URL: 'postgresql://test@ep-floral-flower-b97st9js-pooler.c-7.eu-central-1.aws.neon.tech/neondb',
-        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-floral-flower-b97st9js.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL: 'postgresql://test@ep-ancient-frost-b942ydxr-pooler.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-ancient-frost-b942ydxr.c-7.eu-central-1.aws.neon.tech/neondb',
         BIZPILOT_RESET_ADMIN_PASSWORD: 'B'.repeat(80),
       },
       encoding: 'utf8',
@@ -184,8 +184,8 @@ describe('Phase 8 Development Seed Safety Guards', () => {
       env: {
         ...process.env,
         NEON_BRANCH: 'production',
-        DATABASE_URL: 'postgresql://test@ep-floral-flower-b97st9js.c-7.eu-central-1.aws.neon.tech/neondb',
-        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-floral-flower-b97st9js.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL: 'postgresql://test@ep-ancient-frost-b942ydxr.c-7.eu-central-1.aws.neon.tech/neondb',
+        DATABASE_URL_UNPOOLED: 'postgresql://test@ep-ancient-frost-b942ydxr.c-7.eu-central-1.aws.neon.tech/neondb',
       },
       encoding: 'utf8',
     });

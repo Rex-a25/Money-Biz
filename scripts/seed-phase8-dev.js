@@ -37,7 +37,7 @@ loadEnv();
 
 // 2. CRITICAL DATABASE SAFETY GUARDS
 const EXPECTED_BRANCH = 'bizpilot-development';
-const EXPECTED_DEV_HOST_SUBSTRING = 'ep-floral-flower-b97st9js';
+const EXPECTED_DEV_HOST_SUBSTRING = 'ep-ancient-frost-b942ydxr';
 const FORBIDDEN_PROD_HOST_SUBSTRING = 'ep-lively-wave-b9bq7vg9';
 
 const currentBranch = process.env.NEON_BRANCH;
